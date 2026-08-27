@@ -1,0 +1,53 @@
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environment
+currencyenv/
+venv/
+env/
+.venv/
+
+# Environment variables / API keys
+.env
+*.env
+
+# Roboflow cache
+.roboflow/
+.cache/
+
+# Model weights
+*.pt
+*.onnx
+*.pth
+*.weights
+
+# Logs
+*.log
+logs/
+
+# Camera recordings
+*.mp4
+*.avi
+*.mov
+
+# Images generated during testing
+runs/
+output/
+results/
+
+# IDE files
+.vscode/
+.idea/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Temporary files
+*.tmp
+*.temp

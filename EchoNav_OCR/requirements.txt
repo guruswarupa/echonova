@@ -1,0 +1,5 @@
+opencv-python
+easyocr
+pyttsx3
+torch
+torchvision

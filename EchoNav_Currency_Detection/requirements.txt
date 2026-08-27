@@ -1,0 +1,26 @@
+# Computer Vision
+opencv-python
+numpy
+supervision
+
+# Roboflow local inference
+inference
+
+# Voice input
+SpeechRecognition
+pyaudio
+
+# Text to speech
+pyttsx3
+
+# AI dependencies
+onnxruntime
+torch
+torchvision
+transformers
+
+# Utilities
+python-dotenv
+requests
+
+#currencyenv\Scripts\activate
