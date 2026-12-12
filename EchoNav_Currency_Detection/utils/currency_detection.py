@@ -1,449 +1,92 @@
+"""Responsive camera preview with one inference and speech job at a time."""
+from time import monotonic
 import cv2
-
-from config import (
-    CAMERA_INDEX,
-    CONFIDENCE_THRESHOLD
-)
-
+from config import CAMERA_INDEX, CONFIDENCE_THRESHOLD
+from utils.background import BackgroundJob
 from utils.roboflow_detector import detect_currency
 from utils.currency_processor import get_currency_value
 from utils.tts import TextToSpeech
 
 
-
-# =====================================
-# CHECK NOTE MODE
-# =====================================
-
 def check_note_mode():
+    _run_camera(counting=False)
 
-    print("Currency mode: CHECK NOTE")
-
-
-    camera = cv2.VideoCapture(
-        CAMERA_INDEX
-    )
-
-
-    tts = TextToSpeech()
-
-
-    last_value = None
-    candidate_value = None
-    stable_count = 0
-    no_detection_count = 0
-
-
-    REQUIRED_FRAMES = 5
-    RESET_FRAMES = 20
-
-
-
-    while True:
-
-
-        ret, frame = camera.read()
-
-        if not ret:
-            break
-
-
-
-        result = detect_currency(frame)
-
-
-
-        predictions = result.get(
-            "predictions",
-            []
-        )
-
-
-
-        if len(predictions) == 0:
-
-
-            no_detection_count += 1
-
-
-            if no_detection_count >= RESET_FRAMES:
-
-                last_value = None
-                candidate_value = None
-                stable_count = 0
-
-
-            continue
-
-
-        else:
-
-            no_detection_count = 0
-
-
-
-
-        for p in predictions:
-
-
-
-            if p["confidence"] < CONFIDENCE_THRESHOLD:
-
-                continue
-
-
-
-            value = get_currency_value(
-                p["class"]
-            )
-
-
-            if value is None:
-
-                continue
-
-
-
-
-            if value == candidate_value:
-
-                stable_count += 1
-
-            else:
-
-                candidate_value = value
-                stable_count = 1
-
-
-
-
-            if (
-                stable_count >= REQUIRED_FRAMES
-                and value != last_value
-            ):
-
-
-                print(
-                    "Detected:",
-                    p["class"],
-                    "Confidence:",
-                    round(p["confidence"],2)
-                )
-
-
-                tts.speak(
-                    f"{value} rupee note"
-                )
-
-
-                last_value = value
-
-
-
-
-            x = int(p["x"])
-            y = int(p["y"])
-
-            w = int(p["width"])
-            h = int(p["height"])
-
-
-
-            x1 = int(x-w/2)
-            y1 = int(y-h/2)
-
-            x2 = int(x+w/2)
-            y2 = int(y+h/2)
-
-
-
-            cv2.rectangle(
-                frame,
-                (x1,y1),
-                (x2,y2),
-                (0,255,0),
-                2
-            )
-
-
-
-            cv2.putText(
-                frame,
-                f"{value} Rupees",
-                (x1,y1-10),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                0.8,
-                (0,255,0),
-                2
-            )
-
-
-
-        cv2.imshow(
-            "Check Note",
-            frame
-        )
-
-
-        if cv2.waitKey(1)==ord("q"):
-
-            break
-
-
-
-    camera.release()
-
-    cv2.destroyAllWindows()
-
-
-
-
-
-# =====================================
-# COUNT MONEY MODE
-# ONE BY ONE AUTOMATIC COUNTING
-# =====================================
 
 def count_money_mode():
-
-    print("Currency mode: COUNT MONEY")
-
-
-    camera = cv2.VideoCapture(
-        CAMERA_INDEX
-    )
+    _run_camera(counting=True)
 
 
+def _run_camera(counting):
+    camera = cv2.VideoCapture(CAMERA_INDEX)
+    camera.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
+    camera.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
+    camera.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+    inference, speech = BackgroundJob(), BackgroundJob()
     tts = TextToSpeech()
-
-
-
-    # New session starts from zero
-
-    total = 0
-
-
-
-    candidate_value = None
-
-    stable_count = 0
-
+    predictions = []
+    candidate = None
+    matches = misses = total = 0
+    last_value = None
     note_added = False
-
-    no_detection_count = 0
-
-
-
-    REQUIRED_FRAMES = 5
-
-    RESET_FRAMES = 20
-
-
-
-
-    while True:
-
-
-
-        ret, frame = camera.read()
-
-
-        if not ret:
-
-            break
-
-
-
-
-        result = detect_currency(frame)
-
-
-
-        predictions = result.get(
-            "predictions",
-            []
-        )
-
-
-
-        detected_value = None
-
-
-
-
-        for p in predictions:
-
-
-
-            if p["confidence"] < CONFIDENCE_THRESHOLD:
-
-                continue
-
-
-
-            value = get_currency_value(
-                p["class"]
-            )
-
-
-
-            if value is None:
-
-                continue
-
-
-
-            detected_value = value
-
-
-
-            x = int(p["x"])
-            y = int(p["y"])
-
-            w = int(p["width"])
-            h = int(p["height"])
-
-
-
-            x1 = int(x-w/2)
-            y1 = int(y-h/2)
-
-            x2 = int(x+w/2)
-            y2 = int(y+h/2)
-
-
-
-            cv2.rectangle(
-                frame,
-                (x1,y1),
-                (x2,y2),
-                (0,255,0),
-                2
-            )
-
-
-
-            cv2.putText(
-                frame,
-                f"{value} Rupees",
-                (x1,y1-10),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                0.8,
-                (0,255,0),
-                2
-            )
-
-
-            break
-
-
-
-
-
-        # -----------------------------
-        # Stable note detection
-        # -----------------------------
-
-        if detected_value is not None:
-
-
-
-            no_detection_count = 0
-
-
-
-            if detected_value == candidate_value:
-
-                stable_count += 1
-
-
-            else:
-
-                candidate_value = detected_value
-
-                stable_count = 1
-
-
-
-
-            if (
-                stable_count >= REQUIRED_FRAMES
-                and note_added == False
-            ):
-
-
-
-                total += detected_value
-
-
-                note_added = True
-
-
-
-                print(
-                    "Added:",
-                    detected_value,
-                    "Total:",
-                    total
-                )
-
-
-
-                tts.speak(
-                    f"{detected_value} rupees added. Total is {total} rupees"
-                )
-
-
-
-        else:
-
-
-
-            no_detection_count += 1
-
-
-
-            if no_detection_count >= RESET_FRAMES:
-
-
-
-                note_added = False
-
-                candidate_value = None
-
-                stable_count = 0
-
-
-
-
-
-        cv2.putText(
-            frame,
-            f"TOTAL: {total} Rupees",
-            (30,50),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            1,
-            (0,255,0),
-            2
-        )
-
-
-
-        cv2.imshow(
-            "Count Money",
-            frame
-        )
-
-
-
-        if cv2.waitKey(1)==ord("q"):
-
-            break
-
-
-
-
-
-    camera.release()
-
-    cv2.destroyAllWindows()
+    next_inference = 0
+    message = "Loading currency model..."
+    title = "Count Money" if counting else "Check Note"
+    try:
+        if not camera.isOpened():
+            raise RuntimeError("Camera could not be opened")
+        while True:
+            ok, frame = camera.read()
+            if not ok:
+                break
+            ready, result, error = inference.poll()
+            if ready:
+                if error:
+                    predictions = []
+                    message = "Inference failed. Retrying..."
+                    print("Currency inference failed:", type(error).__name__)
+                    next_inference = monotonic() + 3
+                else:
+                    predictions = [p for p in result.get("predictions", [])
+                                   if p["confidence"] >= CONFIDENCE_THRESHOLD
+                                   and get_currency_value(p["class"]) is not None]
+                    # Confirm on separate completed inferences, never preview frames.
+                    best = max(predictions, key=lambda p: p["confidence"], default=None)
+                    value = get_currency_value(best["class"]) if best else None
+                    if value is None:
+                        misses += 1
+                        candidate, matches = None, 0
+                        if misses >= 3:
+                            note_added, last_value = False, None
+                    else:
+                        misses = 0
+                        matches = matches + 1 if value == candidate else 1
+                        candidate = value
+                        if matches >= 3 and ((counting and not note_added) or (not counting and value != last_value)):
+                            announcement = f"{value} rupee note"
+                            if counting:
+                                announcement = f"{value} rupees added. Total is {total + value} rupees"
+                            # Commit only when the speech worker accepts the announcement.
+                            if speech.submit(tts.speak, announcement):
+                                if counting:
+                                    total += value
+                                    note_added = True
+                                last_value = value
+                    message = "Ready" if predictions else "No note detected"
+            if monotonic() >= next_inference:
+                # Copy only when a job can be submitted. Never enqueue old frames.
+                if inference.submit(detect_currency, frame.copy()):
+                    next_inference = monotonic() + 0.5
+            for p in predictions:
+                x, y, w, h = (int(p[k]) for k in ("x", "y", "width", "height"))
+                cv2.rectangle(frame, (x-w//2, y-h//2), (x+w//2, y+h//2), (0,255,0), 2)
+                cv2.putText(frame, f"{p['class']} rupees", (x-w//2, max(20, y-h//2-8)),
+                            cv2.FONT_HERSHEY_SIMPLEX, .6, (0,255,0), 2)
+            label = f"Total: {total} INR | {message}" if counting else message
+            cv2.putText(frame, label, (15,30), cv2.FONT_HERSHEY_SIMPLEX, .6, (0,255,0), 2)
+            # Always pump GUI events, including empty predictions and slow model calls.
+            cv2.imshow(title, frame)
+            if cv2.waitKey(1) & 0xFF == ord("q"):
+                break
+    finally:
+        camera.release()
+        cv2.destroyAllWindows()

@@ -1,17 +1,20 @@
-from inference import get_model
 
 
 API_KEY = "xJIe3GUzij1f8rb3U0Em"  # Replace with your actual Roboflow API key
 
 
-model = get_model(
-    model_id="indian-currency-detection-elfyf/1",
-    api_key=API_KEY
-)
+model = None
 
 
 def detect_currency(frame):
 
+    global model
+    if model is None:
+        from inference import get_model
+        model = get_model(
+            model_id="indian-currency-detection-elfyf/1",
+            api_key=API_KEY
+        )
     result = model.infer(frame)
 
 
