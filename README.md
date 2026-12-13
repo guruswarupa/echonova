@@ -151,3 +151,21 @@ The Roboflow `get_model` adapter uses local inference with provider weights; it
 is not a per-frame hosted HTTP call. First-time downloads and CPU inference can
 still take time. Activate the environment containing `inference` to run currency.
 Run regression checks with `python -m unittest backend.test_commands backend.test_performance`.
+
+## Android app (`android/`)
+
+Native Kotlin + Jetpack Compose client for the same backend. It uses CameraX for
+frames, Android speech recognition for voice commands (or press **Volume Down**),
+and the phone's text-to-speech for results. It talks plain HTTP on the LAN, so no
+HTTPS certificate has to be installed on the phone.
+
+1. Start the backend listening on the network (no SSL flags needed for the app):
+   `python -m uvicorn backend.app:app --host 0.0.0.0 --port 8000`
+2. Build: `cd android; .\gradlew.bat assembleDebug`
+   (needs JDK 17 and the Android SDK; set `sdk.dir` in `android/local.properties`).
+3. Install `android/app/build/outputs/apk/debug/app-debug.apk` (or run from Android Studio).
+4. On first launch enter `LAPTOP-IP:8000` and tap **Test connection**.
+
+Explore runs continuously (1 s between frames); Read text and Money capture one
+frame, and tapping the camera view captures again. Buttons are large, TalkBack
+labelled, and give haptic feedback; results are spoken and shown in a live region.
